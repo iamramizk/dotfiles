@@ -3518,6 +3518,8 @@
 			<string></string>
 			<key>Show Offscreen Command line</key>
 			<true/>
+			<key>Show Rich Tab Content</key>
+			<true/>
 			<key>Show Status Bar</key>
 			<false/>
 			<key>Silence Bell</key>
@@ -3542,6 +3544,8 @@
 			</dict>
 			<key>Sync Title</key>
 			<false/>
+			<key>Tab Content Maximum Lines</key>
+			<integer>1</integer>
 			<key>Tags</key>
 			<array/>
 			<key>Terminal Type</key>
