@@ -311,3 +311,39 @@ function y() {
 	fi
 	rm -f -- "$tmp"
 }
+
+function mdcopy() {
+  # Copy a Markdown file to the clipboard as rich text (requires: brew install pandoc)
+
+  emulate -L zsh -o pipefail
+  [[ $# -eq 1 && -f $1 && -r $1 ]] || { print -u2 "usage: mdcopy <file.md>"; return 1 }
+  (( $+commands[pandoc] )) || { print -u2 "mdcopy: pandoc not found (brew install pandoc)"; return 1 }
+
+  # Drop front matter, convert, then style tables inline (Gmail strips stylesheets)
+  local html
+  html=$(
+    perl -0777 -pe 's/\A(?:\xEF\xBB\xBF)?---[ \t]*\r?\n(?=[\w-]+:).*?\n---[ \t]*(?:\r?\n|\z)//s' < "$1" |
+    pandoc -f gfm-tex_math_dollars-tex_math_gfm -t html --wrap=none --columns=10000 --syntax-highlighting=none |
+    perl -pe '
+      sub cell {
+        my ($tag, $align) = @_;
+        my ($attr, $css) = $tag eq "th" ? (q( bgcolor="#f3f4f6"), " background-color:#f3f4f6;") : ("", "");
+        qq(<$tag align="$align"$attr style="border:1px solid #999999; padding:6px 12px; text-align:$align; vertical-align:top;$css">);
+      }
+      s/<table>/<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse; border:1px solid #999999;">/g;
+      s/<(t[hd])(?: style="text-align: (\w+);")?>/cell($1, $2 || "left")/ge;
+      s/<input type="checkbox" checked="" \/>/☑ /g;
+      s/<input type="checkbox" \/>/☐ /g;'
+  ) || return
+
+  print -r -- "<meta charset=\"utf-8\">$html" | osascript -l JavaScript -e '
+    ObjC.import("AppKit")
+    function run([path]) {
+      const html = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile
+      const text = $.NSData.dataWithContentsOfFile(path)
+      const pb = $.NSPasteboard.generalPasteboard
+      pb.clearContents
+      if (!pb.setDataForType(html, "public.html") || !pb.setDataForType(text, "public.utf8-plain-text"))
+        throw new Error("could not write to clipboard")
+    }' "${1:a}" && print "Copied ${1:t} as rich text"
+}
